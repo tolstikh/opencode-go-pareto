@@ -124,11 +124,10 @@ function chartPoint(row, cx, cy) {
   });
   chartNode("circle", { r: 7, fill: "transparent" }, null, point);
   chartNode("circle", { r: 10, class: "point-ring" }, null, point);
-  const color = "color-mix(in srgb, " + row.color + " 68%, var(--text))";
   if (isFrontier(row)) {
-    chartNode("path", { d: "M 0 -6 L 6 0 L 0 6 L -6 0 Z", fill: color, stroke: "var(--accent)", "stroke-width": 1.4 }, null, point);
+    chartNode("path", { d: "M 0 -6 L 6 0 L 0 6 L -6 0 Z", class: "frontier-marker" }, null, point);
   } else {
-    chartNode("circle", { r: 4.9, fill: color, stroke: "var(--surface)", "stroke-width": 1.1 }, null, point);
+    chartNode("circle", { r: 4.25, class: "ranked-marker" }, null, point);
   }
   point.addEventListener("pointerenter", () => showTooltip(row, cx, cy));
   point.addEventListener("pointerleave", () => {
@@ -319,7 +318,7 @@ document.querySelector("#snapshot").textContent =
 
 for (const [slug, { name }] of Object.entries(data.plans)) {
   const label = element("label");
-  const radio = element("input", null, "sr-only");
+  const radio = element("input");
   radio.type = "radio";
   radio.name = "plan";
   radio.value = slug;

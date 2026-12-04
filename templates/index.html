@@ -8,35 +8,30 @@
   <style>$styles</style>
 </head>
 <body>
-  <header class="masthead">
-    <div class="wrap topbar">
-      <a class="wordmark" href="#top"><span aria-hidden="true" class="wordmark-icon">◈</span> OpenCode Go Pareto</a>
+  <header id="top" class="wrap masthead">
+    <div class="topbar">
+      <h1>OpenCode Go Pareto Frontier</h1>
       <nav aria-label="Dashboard sections">
         <a href="#frontier">Frontier</a>
         <a href="#catalog">Catalog</a>
         <a href="#method">Method</a>
       </nav>
     </div>
+    <p class="lede">Compare models by benchmark score and how far each plan’s allowance goes.</p>
+    <p id="snapshot" class="secondary"></p>
   </header>
 
-  <main id="top" class="wrap">
-    <section class="intro" aria-labelledby="title">
-      <p id="snapshot" class="snapshot"></p>
-      <h1 id="title">Intelligence vs.<br>tasks per month</h1>
-      <p class="lede">See how model capability trades off against the number of benchmark tasks an OpenCode Go allowance can cover.</p>
-    </section>
-
+  <main class="wrap">
     <section id="frontier" aria-labelledby="chart-heading">
       <div class="section-heading">
         <div>
-          <h2 id="chart-heading">Pareto frontier</h2>
+          <h2 id="chart-heading">Intelligence vs. monthly tasks</h2>
           <p id="coverage" class="secondary" aria-live="polite"></p>
         </div>
-        <fieldset id="plan" class="segmented">
+        <fieldset id="plan" class="plan-picker">
           <legend class="sr-only">Subscription plan</legend>
         </fieldset>
       </div>
-      <dl id="summary" class="summary"></dl>
 
       <figure class="plot-panel">
         <div class="chart-legend">
@@ -49,15 +44,13 @@
         </div>
         <figcaption id="selection" class="selection" aria-live="polite"></figcaption>
       </figure>
+      <dl id="summary" class="summary"></dl>
       <noscript><p>Enable JavaScript to view the chart and explore the catalog.</p></noscript>
     </section>
 
     <section id="catalog" aria-labelledby="catalog-heading">
       <div class="section-heading">
-        <div>
-          <h2 id="catalog-heading">Model catalog</h2>
-          <p class="secondary">Published scores, benchmark costs, and plan allowances.</p>
-        </div>
+        <h2 id="catalog-heading">Model catalog</h2>
         <div class="filters">
           <label><span class="sr-only">Search models</span><input type="search" id="search" placeholder="Search models"></label>
           <label><span class="sr-only">Filter models</span><select id="filter">
@@ -88,7 +81,7 @@
 
     <section id="method" class="method" aria-labelledby="method-heading">
       <h2 id="method-heading">How to read the estimates</h2>
-      <div class="method-grid">
+      <div class="method-notes">
         <div>
           <h3>One shared allowance</h3>
           <p>Estimated tasks per month equals the selected plan’s monthly USD allowance divided by the published Artificial Analysis cost per task. Each point assumes the entire allowance goes to that configuration.</p>
