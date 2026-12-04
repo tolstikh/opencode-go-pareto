@@ -5,6 +5,7 @@ const planPicker = document.querySelector("#plan");
 const summary = document.querySelector("#summary");
 const plot = document.querySelector("#plot");
 const svg = plot.querySelector("svg");
+const tooltip = plot.querySelector("#plot-tooltip");
 const selection = document.querySelector("#selection");
 const table = document.querySelector("#catalog table");
 const body = document.querySelector("#model-rows");
@@ -12,12 +13,13 @@ const search = document.querySelector("#search");
 const filter = document.querySelector("#filter");
 const rowCount = document.querySelector("#row-count");
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-const index = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const index = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const cost = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 5 });
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2, minimumFractionDigits: 0 });
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const statusLabels = {
   frontier: "Frontier", ranked: "Plotted", unmatched: "No matched benchmark",
+  "unmetered-frontier": "Frontier · Unmetered",
   unmetered: "Unmetered", decision: "Decision endpoint", embedding: "Embedding endpoint",
 };
 
@@ -34,10 +36,18 @@ function element(tag, text, className) {
 }
 
 function modelLabel(row) {
-  if (!row.name) return row.model_name;
+  if (!row.name || row.allowance === null) return row.model_name;
   if (!row.effort || row.name.includes("(")) return row.name;
   const effort = row.effort[0].toUpperCase() + row.effort.slice(1);
   return row.name + " (" + effort + ")";
+}
+
+function isFrontier(row) {
+  return row.status === "frontier" || row.status === "unmetered-frontier";
+}
+
+function isPlotted(row) {
+  return row.tasks !== null || row.status === "unmetered-frontier";
 }
 
 function sourceLink(row) {
@@ -71,8 +81,9 @@ function selectModel(key) {
     if (row.score != null) values.push(index.format(row.score) + " index");
     if (row.tasks != null) values.push(number.format(row.tasks) + " tasks/mo.");
     if (row.allowance != null) values.push(usd.format(row.allowance) + "/mo. allowance");
+    else values.push("No monthly cap");
     if (row.cost != null) values.push(cost.format(row.cost) + "/task");
-    if (row.tasks == null) values.push(statusLabels[row.status]);
+    if (row.tasks == null && row.allowance != null) values.push(statusLabels[row.status]);
     selection.append(element("strong", modelLabel(row)), element("span", values.join(" · "), "values"));
     if (row.slug) selection.append(sourceLink(row));
     if (row.note) selection.append(element("p", row.note, "note"));
@@ -88,23 +99,46 @@ function chartNode(tag, attributes, value, parent = svg) {
   return node;
 }
 
+function showTooltip(row, cx, cy) {
+  tooltip.textContent = modelLabel(row);
+  tooltip.dataset.key = row.key;
+  tooltip.hidden = false;
+  const maxLeft = plot.clientWidth - tooltip.offsetWidth - 4;
+  const left = Math.max(4, Math.min(maxLeft, cx - tooltip.offsetWidth / 2));
+  const above = cy - tooltip.offsetHeight - 12;
+  tooltip.style.left = left + "px";
+  tooltip.style.top = (above >= 0 ? above : cy + 12) + "px";
+}
+
+function hideTooltip(key) {
+  if (!key || tooltip.dataset.key === key) tooltip.hidden = true;
+}
+
 function chartPoint(row, cx, cy) {
+  const tasks = row.tasks === null ? "no monthly cap" : number.format(row.tasks) + " tasks per month";
   const label = modelLabel(row) + ", index " + index.format(row.score) +
-    ", " + number.format(row.tasks) + " tasks per month, " + statusLabels[row.status];
+    ", " + tasks + ", " + statusLabels[row.status];
   const point = chartNode("g", {
     transform: "translate(" + cx + " " + cy + ")", role: "button", tabindex: 0,
     class: "point", "data-key": row.key, "aria-label": label,
   });
-  chartNode("title", {}, label, point);
+  chartNode("circle", { r: 7, fill: "transparent" }, null, point);
   chartNode("circle", { r: 10, class: "point-ring" }, null, point);
   const color = "color-mix(in srgb, " + row.color + " 68%, var(--text))";
-  if (row.status === "frontier") {
+  if (isFrontier(row)) {
     chartNode("path", { d: "M 0 -6 L 6 0 L 0 6 L -6 0 Z", fill: color, stroke: "var(--accent)", "stroke-width": 1.4 }, null, point);
   } else {
     chartNode("circle", { r: 4.9, fill: color, stroke: "var(--surface)", "stroke-width": 1.1 }, null, point);
   }
+  point.addEventListener("pointerenter", () => showTooltip(row, cx, cy));
+  point.addEventListener("pointerleave", () => {
+    if (document.activeElement !== point) hideTooltip(row.key);
+  });
+  point.addEventListener("focus", () => showTooltip(row, cx, cy));
+  point.addEventListener("blur", () => hideTooltip(row.key));
   point.addEventListener("click", () => selectModel(row.key));
   point.addEventListener("keydown", event => {
+    if (event.key === "Escape") hideTooltip(row.key);
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       selectModel(row.key);
@@ -113,39 +147,48 @@ function chartPoint(row, cx, cy) {
 }
 
 function renderChart() {
-  const rows = data.plans[plan].rows.filter(row => row.tasks !== null);
+  const plotted = data.plans[plan].rows.filter(isPlotted);
+  const unmetered = plotted.find(row => row.status === "unmetered-frontier");
+  const metered = plotted.filter(row => row.tasks !== null);
   const width = Math.round(plot.getBoundingClientRect().width);
   if (width < 200) return;
   const compactLayout = width < 600;
   const height = compactLayout ? 318 : 398;
   svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+  hideTooltip();
   svg.replaceChildren();
-  if (!rows.length) {
+  if (!plotted.length) {
     chartNode("text", { x: width / 2, y: height / 2, "text-anchor": "middle" }, "No comparable configurations for this plan.");
     return;
   }
 
   const left = 41;
-  const right = width - 18;
+  const right = width - (unmetered ? 88 : 18);
+  const unmeteredX = width - 39;
   const top = 26;
   const bottom = height - 51;
-  const logs = rows.map(row => Math.log10(row.tasks));
-  const xMin = Math.min(...logs) - .15;
-  const xMax = Math.max(...logs) + .19;
-  const yMin = Math.max(0, Math.floor((Math.min(...rows.map(row => row.score)) - 2) / 10) * 10);
-  const yMax = Math.min(100, Math.ceil((Math.max(...rows.map(row => row.score)) + 2) / 10) * 10);
-  const x = row => left + (Math.log10(row.tasks) - xMin) * (right - left) / (xMax - xMin);
+  const logs = metered.map(row => Math.log10(row.tasks));
+  const xMin = metered.length ? Math.min(...logs) - .15 : 0;
+  const xMax = metered.length ? Math.max(...logs) + .19 : 1;
+  const scores = plotted.map(row => row.score);
+  const yMin = Math.max(0, Math.floor((Math.min(...scores) - 2) / 10) * 10);
+  const yMax = Math.min(100, Math.ceil((Math.max(...scores) + 2) / 10) * 10);
+  const x = row => row.tasks === null ? unmeteredX
+    : left + (Math.log10(row.tasks) - xMin) * (right - left) / (xMax - xMin);
   const y = value => bottom - (value - yMin) * (bottom - top) / (yMax - yMin);
   chartNode("text", { x: 4, y: 15, class: "axis-title" }, "Intelligence Index");
-  chartNode("text", { x: (left + right) / 2, y: height - 6, "text-anchor": "middle", class: "axis-title" }, "Estimated tasks/month · log scale");
+  if (metered.length) {
+    const axisLabel = compactLayout && unmetered ? "Tasks/month · log scale" : "Estimated tasks/month · log scale";
+    chartNode("text", { x: (left + right) / 2, y: height - 6, "text-anchor": "middle", class: "axis-title" }, axisLabel);
+  }
 
   for (let score = yMin; score <= yMax; score += 10) {
     const py = y(score);
-    chartNode("line", { x1: left, x2: right, y1: py, y2: py, class: "gridline" });
+    chartNode("line", { x1: left, x2: width - 18, y1: py, y2: py, class: "gridline" });
     chartNode("text", { x: left - 8, y: py + 4, "text-anchor": "end" }, score);
   }
   let previousTick = -Infinity;
-  for (let power = Math.floor(xMin); power <= Math.ceil(xMax); power++) {
+  for (let power = Math.floor(xMin); metered.length && power <= Math.ceil(xMax); power++) {
     for (const step of (compactLayout ? [1, 3] : [1, 2, 5])) {
       const tasks = step * 10 ** power;
       const px = x({ tasks });
@@ -156,9 +199,24 @@ function renderChart() {
     }
   }
 
-  const frontier = rows.filter(row => row.status === "frontier").sort((a, b) => a.tasks - b.tasks || b.score - a.score);
-  chartNode("polyline", { points: frontier.map(row => x(row) + "," + y(row.score)).join(" "), class: "frontier-line" });
-  const ordered = rows.filter(row => row.status === "ranked").concat(frontier);
+  const frontier = metered.filter(isFrontier).sort((a, b) => a.tasks - b.tasks || b.score - a.score);
+  if (frontier.length) {
+    chartNode("polyline", { points: frontier.map(row => x(row) + "," + y(row.score)).join(" "), class: "frontier-line" });
+  }
+  const ordered = metered.filter(row => !isFrontier(row)).concat(frontier);
+  if (unmetered) {
+    const divider = right + 12;
+    chartNode("line", { x1: divider, x2: divider, y1: top, y2: bottom, class: "unmetered-divider" });
+    chartNode("text", { x: unmeteredX, y: bottom + 21, "text-anchor": "middle", class: "unmetered-tick" }, "Unlimited");
+    const last = frontier.at(-1);
+    if (last) {
+      chartNode("line", {
+        x1: x(last), y1: y(last.score), x2: x(unmetered), y2: y(unmetered.score),
+        class: "frontier-line unmetered-link",
+      });
+    }
+    ordered.push(unmetered);
+  }
   for (const row of ordered) chartPoint(row, x(row), y(row.score));
 
   if (!compactLayout) {
@@ -191,8 +249,8 @@ function renderTable() {
   const visible = rows.filter(row => {
     const matched = modelLabel(row).toLowerCase().includes(term) || row.model_id.toLowerCase().includes(term);
     const status = filter.value;
-    return matched && (status === "all" || row.status === status ||
-      (status === "plotted" && row.tasks !== null) || (status === "unplotted" && row.tasks === null));
+    return matched && (status === "all" || (status === "frontier" && isFrontier(row)) ||
+      (status === "plotted" && isPlotted(row)) || (status === "unplotted" && !isPlotted(row)));
   });
   visible.sort((a, b) => {
     if (sortBy === "model") return sortDirection * modelLabel(a).localeCompare(modelLabel(b));
@@ -241,14 +299,15 @@ function metric(title, row, key, format) {
 
 function renderPlan() {
   const rows = data.plans[plan].rows;
-  const plotted = rows.filter(row => row.tasks !== null);
+  const plotted = rows.filter(isPlotted);
   const highest = plotted.reduce((best, row) => !best || row.score > best.score ? row : best, null);
-  const mostTasks = plotted.reduce((best, row) => !best || row.tasks > best.tasks ? row : best, null);
-  const frontierCount = plotted.filter(row => row.status === "frontier").length;
+  const mostTasks = plotted.filter(row => row.tasks !== null)
+    .reduce((best, row) => !best || row.tasks > best.tasks ? row : best, null);
+  const frontierCount = plotted.filter(isFrontier).length;
   document.querySelector("#coverage").textContent =
     frontierCount + " on the frontier · " + plotted.length + " plotted configurations · " + data.catalog_size + " catalog models";
   summary.replaceChildren(metric("Highest intelligence", highest, "score", value => index.format(value)),
-    metric("Most estimated tasks/month", mostTasks, "tasks", value => number.format(value)));
+    metric("Most estimated tasks/month (metered)", mostTasks, "tasks", value => number.format(value)));
   renderChart();
   renderTable();
   selectModel(selectedKey || highest?.key);

@@ -45,6 +45,7 @@
         </div>
         <div id="plot" class="plot">
           <svg aria-label="Estimated tasks per month versus Intelligence Index" role="group"></svg>
+          <div class="plot-tooltip" id="plot-tooltip" aria-hidden="true" hidden></div>
         </div>
         <figcaption id="selection" class="selection" aria-live="polite"></figcaption>
       </figure>
@@ -94,11 +95,11 @@
         </div>
         <div>
           <h3>Two measures of value</h3>
-          <p>A point is on the frontier if no other point matches or exceeds it on both axes and exceeds it on at least one. The calculation uses unrounded values. The task axis is logarithmic.</p>
+          <p>A point is on the frontier if no other point matches or exceeds it on both axes and exceeds it on at least one. The calculation uses the published Index scores and task estimates before display rounding. Finite task estimates are on a logarithmic scale.</p>
         </div>
         <div>
           <h3>Benchmark coverage</h3>
-          <p>The chart uses comparable metered chat configurations. The catalog also lists unmetered promotions, unmatched chat models, and decision and embedding endpoints.</p>
+          <p>The highest-scoring unmetered model appears at the far right. Its allowance outranks any finite cap for the frontier calculation. The catalog also lists unmatched models and decision and embedding endpoints.</p>
         </div>
       </div>
       <p class="secondary">The estimates describe benchmark workload, not completed coding jobs. Go token rates, context tiers, caching, and shorter usage windows can affect actual volume.</p>

@@ -70,15 +70,24 @@ h3 { font-size: 1rem; font-weight: 650; }
 .diamond, .dot { display: inline-block; width: .57rem; height: .57rem; }
 .diamond { background: var(--accent); transform: rotate(45deg); }
 .dot { background: var(--muted); border-radius: 50%; }
-.plot { margin-inline: .5rem; }
+.plot { position: relative; margin-inline: .5rem; }
 .plot svg { width: 100%; display: block; overflow: visible; touch-action: manipulation; }
 .plot text { font: .8rem var(--mono); fill: var(--muted); }
 .plot .axis-title { fill: var(--text); font: .86rem Inter, system-ui, sans-serif; }
 .plot .gridline { stroke: var(--grid); stroke-width: 1; }
 .plot .frontier-line { fill: none; stroke: var(--accent); stroke-width: 1.7; }
+.plot .unmetered-link { stroke-dasharray: 4 4; }
+.plot .unmetered-divider { stroke: var(--line); stroke-dasharray: 3 4; }
+.plot .unmetered-tick { fill: var(--accent); font: .8rem Inter, system-ui, sans-serif; }
+.plot-tooltip {
+  position: absolute; z-index: 1; max-width: calc(100% - 8px); pointer-events: none;
+  padding: .35rem .55rem; border: 1px solid var(--line); border-radius: .35rem;
+  background: var(--background); color: var(--text); font-size: .85rem;
+  font-weight: 600; overflow-wrap: anywhere;
+}
 .plot .point { cursor: pointer; }
 .plot .point:focus-visible { outline: none; }
-.plot .point-ring { fill: none; stroke: var(--text); stroke-width: 1.3; opacity: 0; }
+.plot .point-ring { fill: none; stroke: var(--text); stroke-width: 1.3; opacity: 0; pointer-events: none; }
 .plot .point:focus-visible .point-ring, .plot .point:hover .point-ring, .plot .point.selected .point-ring { opacity: 1; }
 .plot .point-name { fill: var(--text); font: .82rem Inter, system-ui, sans-serif; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
 .selection {
@@ -118,8 +127,8 @@ tbody tr.selected, tbody tr:hover { background: var(--surface-raised); }
 .number { font: .86rem var(--mono); font-variant-numeric: tabular-nums; }
 .unknown, .status { color: var(--muted); }
 .status { font-size: .83rem; }
-.status.frontier { color: var(--accent); }
-.status.frontier::before { content: "◆ "; }
+.status:is(.frontier, .unmetered-frontier) { color: var(--accent); }
+.status:is(.frontier, .unmetered-frontier)::before { content: "◆ "; }
 .row-count { margin-top: .55rem; }
 .method { border-top: 1px solid var(--line); padding-block: 1.4rem 3.5rem; }
 .method-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; margin-block: 1.2rem; }

@@ -20,6 +20,10 @@ def is_finite_number(value):
 
 def load_snapshot(path):
     snapshot = json.loads(path.read_text(encoding="utf-8"))
+    return validate_snapshot(snapshot)
+
+
+def validate_snapshot(snapshot):
     date.fromisoformat(snapshot["as_of"])
     if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", snapshot["index_version"]):
         raise ValueError("index_version must be a version such as 5.0.2")
@@ -41,31 +45,38 @@ def load_snapshot(path):
             raise ValueError(f"Expected positive USD allowances for all plans on {model_id}")
         models[model_id] = model
 
-    slugs = set()
+    benchmark_keys = set()
     for benchmark in snapshot["benchmarks"]:
         slug = benchmark["slug"]
         model = models.get(benchmark["model_id"])
         if model is None or model["type"] != "chat":
             raise ValueError(f"Benchmark {slug} must reference a chat model")
-        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or slug in slugs:
-            raise ValueError(f"Invalid or repeated benchmark slug: {slug}")
+        key = (model["id"], slug)
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or key in benchmark_keys:
+            raise ValueError(f"Invalid or repeated benchmark slug for {model['id']}: {slug}")
         if not is_finite_number(benchmark["score"]) or not 0 <= benchmark["score"] <= 100:
             raise ValueError(f"Expected a score from 0 to 100 for {slug}")
-        if not is_finite_number(benchmark["cost"]) or benchmark["cost"] <= 0:
+        cost = benchmark["cost"]
+        if model["allowances"] is None:
+            if cost is not None and (not is_finite_number(cost) or cost < 0):
+                raise ValueError(f"Expected a nonnegative task cost or null for {slug}")
+        elif not is_finite_number(cost) or cost <= 0:
             raise ValueError(f"Expected a positive task cost for {slug}")
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", benchmark["color"]):
             raise ValueError(f"Expected a six-digit creator color for {slug}")
-        slugs.add(slug)
+        benchmark_keys.add(key)
 
     return snapshot
 
 
 def dominates(other, row):
     """Prefer a greater score and more tasks, with a strict gain on either axis."""
+    other_tasks = math.inf if other["tasks"] is None else other["tasks"]
+    row_tasks = math.inf if row["tasks"] is None else row["tasks"]
     return (
         other["score"] >= row["score"]
-        and other["tasks"] >= row["tasks"]
-        and (other["score"] > row["score"] or other["tasks"] > row["tasks"])
+        and other_tasks >= row_tasks
+        and (other["score"] > row["score"] or other_tasks > row_tasks)
     )
 
 
@@ -88,7 +99,7 @@ def analyze(snapshot, plan):
                 status = "ranked" if tasks is not None else "unmatched"
             rows.append({
                 **(benchmark or {}),
-                "key": f"benchmark:{benchmark['slug']}" if benchmark else f"model:{model['id']}",
+                "key": f"benchmark:{model['id']}:{benchmark['slug']}" if benchmark else f"model:{model['id']}",
                 "model_id": model["id"],
                 "model_name": model["name"],
                 "allowance": allowance,
@@ -98,8 +109,17 @@ def analyze(snapshot, plan):
             })
 
     ranked = [row for row in rows if row["status"] == "ranked"]
+    best_unmetered = max(
+        (row for row in rows if row["status"] == "unmetered" and "score" in row),
+        key=lambda row: row["score"],
+        default=None,
+    )
+    candidates = ranked.copy()
+    if best_unmetered is not None:
+        best_unmetered["status"] = "unmetered-frontier"
+        candidates.append(best_unmetered)
     for row in ranked:
-        if not any(dominates(other, row) for other in ranked):
+        if not any(dominates(other, row) for other in candidates):
             row["status"] = "frontier"
 
     return rows

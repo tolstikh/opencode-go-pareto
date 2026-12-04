@@ -24,10 +24,17 @@ Push the repository to GitHub on the `main` branch. Under **Settings â†’ Pages â
 
 ## Update the data
 
-The checked-in snapshot is dated December 4, 2026 and uses Artificial Analysis Intelligence Index v5.0.2. Builds read the local JSON and do not contact either provider.
+Set `OPENCODE_API_KEY` and `ARTIFICIAL_ANALYSIS_API_KEY` in your environment, then run these commands from the repo.
 
-- Update `models` from the [OpenCode Go catalog API](https://opencode.ai/inference/go/v1/models). Keep the catalog ID, name, type, and monthly USD allowances. Use `null` for an unmetered entry.
-- Update `benchmarks` from [Artificial Analysis](https://artificialanalysis.ai/models?cost=intelligence-vs-cost-per-task). Match on model revision and reasoning effort, then enter the published score and USD cost per task for each comparable configuration. Keep full precision and use the same Intelligence Index version throughout.
-- Set `as_of` and `index_version`, then rebuild. Models without a matched benchmark still appear in the catalog.
+```sh
+uv run --locked update_snapshot.py
+uv run --locked generate.py
+```
 
-The generator recomputes estimated tasks/month and Pareto membership for each plan. It uses benchmark workload and published cost figures, so actual task volume can vary with Go pricing, caching, and usage windows.
+The updater uses the [OpenCode Go catalog API](https://opencode.ai/docs/console/api/models) and the [Artificial Analysis v2 language model API](https://artificialanalysis.ai/data-api/docs/reference), including cost per Intelligence Index task from the free endpoint. It replaces `data/snapshot.json` only after downloading and validating both catalogs. Use `--dry-run` to check the result without writing. Use `--output PATH` to save a separate snapshot.
+
+The API reports the Index major and minor version and may round scores and costs more than the original website snapshot. Refreshed frontiers can shift with that precision. Builds read only the local snapshot. GitHub Pages builds can run without API keys.
+
+The updater matches new models when their provider, model name, release, and reasoning effort align. Review the unmatched models it prints. Use `data/model-matches.json` to record verified exceptions keyed by the Go model ID. Each exception records the Go canonical ID, release date, and last update, plus the Artificial Analysis slugs, release dates, and reasoning efforts. If identity or effort changes, the old mapping no longer applies. Unmatched models still appear in the catalog.
+
+The generator recomputes estimated tasks/month and Pareto membership for each plan. The highest-scoring unmetered model ranks above finite allowances on the task axis and appears beyond the logarithmic scale. The estimates use benchmark workload and published cost figures, so actual task volume can vary with Go pricing, caching, and usage windows.
