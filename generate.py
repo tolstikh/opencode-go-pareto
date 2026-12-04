@@ -1,21 +1,21 @@
-#!/usr/bin/env python3
 """Build the OpenCode Go Pareto dashboard from a local benchmark snapshot."""
 
 import argparse
-from datetime import date
 import json
 import math
-from pathlib import Path
 import re
+from datetime import date
+from pathlib import Path
 from string import Template
+from typing import TypeGuard
 
 ROOT = Path(__file__).resolve().parent
 PLANS = {"go": "Go", "go-plus": "Go Plus", "go-teams": "Go Teams"}
 KINDS = {"chat", "decision", "embedding"}
 
 
-def is_finite_number(value):
-    return type(value) in (int, float) and math.isfinite(value)
+def is_finite_number(value: object) -> TypeGuard[int | float]:
+    return (type(value) is int or type(value) is float) and math.isfinite(value)
 
 
 def load_snapshot(path):
@@ -42,7 +42,9 @@ def validate_snapshot(snapshot):
         elif allowances.keys() != PLANS.keys() or any(
             not is_finite_number(value) or value <= 0 for value in allowances.values()
         ):
-            raise ValueError(f"Expected positive USD allowances for all plans on {model_id}")
+            raise ValueError(
+                f"Expected positive USD allowances for all plans on {model_id}"
+            )
         models[model_id] = model
 
     benchmark_keys = set()
@@ -53,8 +55,13 @@ def validate_snapshot(snapshot):
             raise ValueError(f"Benchmark {slug} must reference a chat model")
         key = (model["id"], slug)
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or key in benchmark_keys:
-            raise ValueError(f"Invalid or repeated benchmark slug for {model['id']}: {slug}")
-        if not is_finite_number(benchmark["score"]) or not 0 <= benchmark["score"] <= 100:
+            raise ValueError(
+                f"Invalid or repeated benchmark slug for {model['id']}: {slug}"
+            )
+        if (
+            not is_finite_number(benchmark["score"])
+            or not 0 <= benchmark["score"] <= 100
+        ):
             raise ValueError(f"Expected a score from 0 to 100 for {slug}")
         cost = benchmark["cost"]
         if model["allowances"] is None:
@@ -90,34 +97,44 @@ def analyze(snapshot, plan):
         allowances = model["allowances"]
         allowance = allowances[plan] if allowances is not None else None
         for benchmark in benchmarks_by_model.get(model["id"], [None]):
-            tasks = allowance / benchmark["cost"] if benchmark and allowance is not None else None
+            tasks = (
+                allowance / benchmark["cost"]
+                if benchmark and allowance is not None
+                else None
+            )
             if allowance is None:
                 status = "unmetered"
             elif model["type"] != "chat":
                 status = model["type"]
             else:
                 status = "ranked" if tasks is not None else "unmatched"
-            rows.append({
-                **(benchmark or {}),
-                "key": f"benchmark:{model['id']}:{benchmark['slug']}" if benchmark else f"model:{model['id']}",
-                "model_id": model["id"],
-                "model_name": model["name"],
-                "allowance": allowance,
-                "tasks": tasks,
-                "status": status,
-                "note": model.get("note"),
-            })
+            rows.append(
+                {
+                    **(benchmark or {}),
+                    "key": f"benchmark:{model['id']}:{benchmark['slug']}"
+                    if benchmark
+                    else f"model:{model['id']}",
+                    "model_id": model["id"],
+                    "model_name": model["name"],
+                    "allowance": allowance,
+                    "tasks": tasks,
+                    "status": status,
+                    "note": model.get("note"),
+                }
+            )
 
     ranked = [row for row in rows if row["status"] == "ranked"]
-    best_unmetered = max(
-        (row for row in rows if row["status"] == "unmetered" and "score" in row),
-        key=lambda row: row["score"],
-        default=None,
+    unmetered = (
+        (score, row)
+        for row in rows
+        if row["status"] == "unmetered" and is_finite_number(score := row.get("score"))
     )
+    best_unmetered = max(unmetered, key=lambda candidate: candidate[0], default=None)
     candidates = ranked.copy()
     if best_unmetered is not None:
-        best_unmetered["status"] = "unmetered-frontier"
-        candidates.append(best_unmetered)
+        _, row = best_unmetered
+        row["status"] = "unmetered-frontier"
+        candidates.append(row)
     for row in ranked:
         if not any(dominates(other, row) for other in candidates):
             row["status"] = "frontier"
@@ -140,9 +157,9 @@ def render(snapshot):
     return page.substitute(
         styles=(templates / "dashboard.css").read_text(encoding="utf-8"),
         script=(templates / "dashboard.js").read_text(encoding="utf-8"),
-        data=json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":")).replace(
-            "<", "\\u003c"
-        ),
+        data=json.dumps(
+            data, ensure_ascii=True, allow_nan=False, separators=(",", ":")
+        ).replace("<", "\\u003c"),
     )
 
 
