@@ -1,0 +1,9 @@
+[project]
+name = "opencode-go-pareto"
+version = "0.1.0"
+description = "Generate a static dashboard for OpenCode Go model intelligence and monthly allowances"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv]
+package = false
