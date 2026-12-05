@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-04",
+  "as_of": "2026-12-05",
   "index_version": "5.0",
   "models": [
     {
@@ -644,6 +644,15 @@
       "effort": "max",
       "score": 29,
       "cost": 0.49,
+      "color": "#EB3568"
+    },
+    {
+      "model_id": "minimax-m4",
+      "name": "MiniMax-M4",
+      "slug": "minimax-m4",
+      "effort": "max",
+      "score": 47,
+      "cost": 1.74,
       "color": "#EB3568"
     },
     {
