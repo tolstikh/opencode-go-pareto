@@ -221,9 +221,9 @@
     }
   },
   "step-5": {
-    "canonical_id": null,
-    "release_date": "2026-11-30",
-    "last_updated": "2026-11-30",
+    "canonical_id": "stepfun/step-5",
+    "release_date": "2026-12-01",
+    "last_updated": "2026-12-01",
     "benchmarks": {
       "step-5": {
         "release_date": "2026-11-30",
@@ -261,6 +261,14 @@
       "glm-5-4": {
         "release_date": "2026-12-02",
         "effort": "max"
+      },
+      "glm-5-4-high": {
+        "release_date": "2026-12-02",
+        "effort": "high"
+      },
+      "glm-5-4-low": {
+        "release_date": "2026-12-02",
+        "effort": "low"
       }
     }
   },
@@ -271,6 +279,36 @@
     "benchmarks": {
       "minimax-m4": {
         "release_date": "2026-12-03",
+        "effort": "max"
+      }
+    }
+  },
+  "deepseek-v4.1-flash-fast": {
+    "canonical_id": "deepseek/deepseek-v4.1-flash-1017",
+    "release_date": "2026-12-12",
+    "last_updated": "2026-12-12",
+    "benchmarks": {
+      "deepseek-v4-1-flash-1017": {
+        "release_date": "2026-10-17",
+        "effort": "max"
+      },
+      "deepseek-v4-1-flash-1017-high": {
+        "release_date": "2026-10-17",
+        "effort": "high"
+      },
+      "deepseek-v4-1-flash-1017-non-reasoning": {
+        "release_date": "2026-10-17",
+        "effort": "none"
+      }
+    }
+  },
+  "muse-ember-1.1-free": {
+    "canonical_id": "meta/muse-ember-1.1",
+    "release_date": "2026-12-09",
+    "last_updated": "2026-12-09",
+    "benchmarks": {
+      "muse-ember-1-1": {
+        "release_date": "2026-12-08",
         "effort": "max"
       }
     }
