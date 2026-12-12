@@ -2,6 +2,8 @@
 
 A static dashboard for comparing model intelligence with the number of Artificial Analysis benchmark tasks an OpenCode Go allowance can cover. The chart and catalog support Go, Go Plus, and Go Teams, plus filters for training-data use and zero data retention. Filtering models recalculates the Pareto frontier from the remaining models.
 
+Missing data or found a bad match? [File a bug report](https://github.com/tolstikh/opencode-go-pareto/issues/new) with the model ID and what looks wrong.
+
 ## Build locally
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run:
