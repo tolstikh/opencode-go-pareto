@@ -39,10 +39,9 @@ function element(tag, text, className) {
 }
 
 function modelLabel(row) {
-  if (!row.name || row.allowance === null) return row.model_name;
-  if (!row.effort || row.name.includes("(")) return row.name;
-  const effort = row.effort[0].toUpperCase() + row.effort.slice(1);
-  return row.name + " (" + effort + ")";
+  if (!row.effort) return row.model_name;
+  const effort = row.effort === "none" ? "Non-reasoning" : row.effort[0].toUpperCase() + row.effort.slice(1);
+  return row.model_name + " (" + effort + ")";
 }
 
 function isFrontier(row) {
@@ -314,7 +313,8 @@ function renderTable() {
   const rows = activeRows;
   const term = search.value.trim().toLowerCase();
   const visible = rows.filter(row => {
-    const matched = modelLabel(row).toLowerCase().includes(term) || row.model_id.toLowerCase().includes(term);
+    const matched = modelLabel(row).toLowerCase().includes(term) ||
+      row.model_id.toLowerCase().includes(term) || row.name?.toLowerCase().includes(term);
     const status = filter.value;
     return matched && (status === "all" || (status === "frontier" && isFrontier(row)) ||
       (status === "plotted" && isPlotted(row)) || (status === "unplotted" && !isPlotted(row)));

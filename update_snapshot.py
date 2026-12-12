@@ -146,11 +146,13 @@ def strip_access_tier(name):
 
 
 def is_parameter_token(token):
-    return any(character.isdigit() for character in token)
+    return re.fullmatch(r"a?[0-9]+[bm]", token) is not None
 
 
 def is_date_token(token):
-    return token.isdigit() and len(token) >= 4
+    return (
+        re.fullmatch(r"(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])", token) is not None
+    )
 
 
 def slug_relation(reference, candidate):
@@ -166,6 +168,8 @@ def slug_relation(reference, candidate):
         and candidate_tokens[: len(reference_tokens)] == reference_tokens
     ):
         extra = candidate_tokens[len(reference_tokens) :]
+        if len(extra) == 1 and is_date_token(extra[0]):
+            return 0.9
         if all(is_parameter_token(token) for token in extra):
             return 0.9
         return 0.0
@@ -174,7 +178,7 @@ def slug_relation(reference, candidate):
         and reference_tokens[: len(candidate_tokens)] == candidate_tokens
     ):
         missing = reference_tokens[len(candidate_tokens) :]
-        if all(is_date_token(token) for token in missing):
+        if len(missing) == 1 and is_date_token(missing[0]):
             return 0.65
         if all(is_parameter_token(token) for token in missing):
             return 0.84
@@ -292,18 +296,20 @@ def score_benchmark_group(model, group):
 
 
 def resolve_effort(model, published_effort):
+    """Return whether the configuration is identifiable and its effort label."""
     reasoning = model.get("capabilities", {}).get("reasoning", {})
     if published_effort is not None:
-        return published_effort if supported_effort(model, published_effort) else None
+        return bool(supported_effort(model, published_effort)), published_effort
     default = reasoning.get("default") or {}
     if default.get("type") == "effort":
         effort = default.get("value")
         if effort and supported_effort(model, effort):
-            return effort
+            return True, effort
     modes = reasoning.get("effort") or []
-    if len(modes) == 1 and supported_effort(model, modes[0]):
-        return modes[0]
-    return None
+    configurable = reasoning.get("toggle") or "budget" in reasoning
+    if len(modes) == 1 and not configurable and supported_effort(model, modes[0]):
+        return True, modes[0]
+    return not (modes or configurable), None
 
 
 def automatic_matches(model, benchmarks):
@@ -325,10 +331,9 @@ def automatic_matches(model, benchmarks):
         return
     for slug, benchmark in sorted(best_group["benchmarks"]):
         _, published_effort = split_effort(benchmark["name"])
-        effort = resolve_effort(model, published_effort)
-        if published_effort is not None and effort is None:
-            continue
-        yield slug, effort
+        resolved, effort = resolve_effort(model, published_effort)
+        if resolved:
+            yield slug, effort
 
 
 def match_benchmarks(model, benchmarks, reviewed):
@@ -349,9 +354,7 @@ def match_benchmarks(model, benchmarks, reviewed):
                 continue
             if effort is None or supported_effort(model, effort):
                 matches[slug] = effort
-    for slug, effort in automatic_matches(model, benchmarks):
-        matches.setdefault(slug, effort)
-    return matches
+    return matches or dict(automatic_matches(model, benchmarks))
 
 
 def benchmark_entry(model, benchmark, effort, unmetered):

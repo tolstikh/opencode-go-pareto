@@ -73,6 +73,12 @@ class SlugRelationTests(unittest.TestCase):
         self.assertEqual(slug_relation("hy4-flash", "hy4"), 0.0)
         self.assertEqual(slug_relation("qwen3-8-flash", "qwen3-8-flash-next"), 0.0)
 
+    def test_version_suffixes_are_not_compatible(self):
+        for version in ("foo-1-1", "foo-1-1-2", "foo-1-v2"):
+            with self.subTest(version=version):
+                self.assertEqual(slug_relation("foo-1", version), 0.0)
+                self.assertEqual(slug_relation(version, "foo-1"), 0.0)
+
     def test_missing_release_date_is_discouraged(self):
         self.assertEqual(
             slug_relation("deepseek-v4-1-flash-1017", "deepseek-v4-1-flash"),
@@ -118,6 +124,10 @@ class AutomaticMatchTests(unittest.TestCase):
             input_price=2,
             output_price=6,
         )
+        model["capabilities"]["reasoning"]["default"] = {
+            "type": "effort",
+            "value": "xhigh",
+        }
         benchmarks = {
             "qwen3-8-max-0803": make_benchmark(
                 "qwen3-8-max-0803",
@@ -140,8 +150,51 @@ class AutomaticMatchTests(unittest.TestCase):
 
         self.assertEqual(
             list(automatic_matches(model, benchmarks)),
-            [("qwen3-8-max-0803", None)],
+            [("qwen3-8-max-0803", "xhigh")],
         )
+
+    def test_does_not_match_a_different_model_version(self):
+        model = make_model("foo-1", "Foo 1", "acme/foo-1", "2026-01-01", ["high"])
+        benchmarks = {
+            "foo-1-1": make_benchmark(
+                "foo-1-1", "Foo 1.1 (High)", "Acme", "2026-01-01", score=50
+            ),
+        }
+
+        self.assertEqual(list(automatic_matches(model, benchmarks)), [])
+
+    def test_skips_unresolved_effort_but_keeps_published_effort(self):
+        model = make_model(
+            "foo-1", "Foo 1", "acme/foo-1", "2026-01-01", ["low", "high"]
+        )
+        benchmarks = {
+            "foo-1": make_benchmark("foo-1", "Foo 1", "Acme", "2026-01-01", score=50),
+            "foo-1-high": make_benchmark(
+                "foo-1-high", "Foo 1 (High)", "Acme", "2026-01-01", score=45
+            ),
+            "foo-1-max": make_benchmark(
+                "foo-1-max", "Foo 1 (Max)", "Acme", "2026-01-01", score=55
+            ),
+        }
+
+        self.assertEqual(
+            list(automatic_matches(model, benchmarks)), [("foo-1-high", "high")]
+        )
+
+    def test_unsuffixed_benchmark_without_effort_choices(self):
+        model = make_model("foo-1", "Foo 1", "acme/foo-1", "2026-01-01", ["high"])
+        benchmarks = {
+            "foo-1": make_benchmark("foo-1", "Foo 1", "Acme", "2026-01-01", score=50),
+        }
+        reasoning = model["capabilities"]["reasoning"]
+
+        self.assertEqual(
+            list(automatic_matches(model, benchmarks)), [("foo-1", "high")]
+        )
+        reasoning["toggle"] = True
+        self.assertEqual(list(automatic_matches(model, benchmarks)), [])
+        reasoning.clear()
+        self.assertEqual(list(automatic_matches(model, benchmarks)), [("foo-1", None)])
 
     def test_does_not_match_a_different_model_tier(self):
         model = make_model(
@@ -199,6 +252,31 @@ class SnapshotPolicyTests(unittest.TestCase):
 
 
 class ReviewedMatchTests(unittest.TestCase):
+    def test_reviewed_entries_replace_an_automatic_release(self):
+        model = make_model("foo-1", "Foo 1", "acme/foo-1", "2026-01-01", ["high"])
+        benchmarks = {
+            "foo-old": make_benchmark(
+                "foo-old", "Foo 1 (High)", "Acme", "2025-12-01", score=40
+            ),
+            "foo-new": make_benchmark(
+                "foo-new", "Foo 1 (High)", "Acme", "2026-01-01", score=50
+            ),
+        }
+        reviewed = {
+            "canonical_id": "acme/foo-1",
+            "benchmarks": {"foo-old": {"release_date": "2025-12-01", "effort": "high"}},
+        }
+
+        self.assertEqual(match_benchmarks(model, benchmarks, {}), {"foo-new": "high"})
+        self.assertEqual(
+            match_benchmarks(model, benchmarks, reviewed), {"foo-old": "high"}
+        )
+
+        reviewed["benchmarks"]["foo-old"]["release_date"] = "2025-12-02"
+        self.assertEqual(
+            match_benchmarks(model, benchmarks, reviewed), {"foo-new": "high"}
+        )
+
     def test_canonical_id_keeps_exception_valid_when_dates_change(self):
         model = make_model(
             "step-5",
@@ -239,7 +317,7 @@ class ReviewedMatchTests(unittest.TestCase):
         benchmarks = {
             "step-5": make_benchmark(
                 "step-5",
-                "Step 5",
+                "Step 5 (High)",
                 "StepFun",
                 "2026-11-30",
                 score=40,
@@ -254,7 +332,7 @@ class ReviewedMatchTests(unittest.TestCase):
 
         self.assertEqual(
             match_benchmarks(model, benchmarks, reviewed),
-            {"step-5": None},
+            {"step-5": "high"},
         )
 
 

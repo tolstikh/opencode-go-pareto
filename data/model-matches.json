@@ -280,6 +280,22 @@
       "minimax-m4": {
         "release_date": "2026-12-03",
         "effort": "max"
+      },
+      "minimax-m4-high": {
+        "release_date": "2026-12-03",
+        "effort": "high"
+      },
+      "minimax-m4-low": {
+        "release_date": "2026-12-03",
+        "effort": "low"
+      },
+      "minimax-m4-medium": {
+        "release_date": "2026-12-03",
+        "effort": "medium"
+      },
+      "minimax-m4-xhigh": {
+        "release_date": "2026-12-03",
+        "effort": "xhigh"
       }
     }
   },
