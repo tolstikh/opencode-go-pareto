@@ -2,10 +2,11 @@
 
 import argparse
 import json
+import math
 import os
 import re
 import tempfile
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -15,11 +16,21 @@ from generate import PLANS, ROOT, is_finite_number, validate_snapshot
 
 OPENCODE_URL = "https://opencode.ai/inference/go/v1/models"
 ARTIFICIAL_ANALYSIS_URL = "https://artificialanalysis.ai/api/v2/language/models/free"
-IDENTITY_FIELDS = ("canonical_id", "release_date", "last_updated")
+# Reviewed exceptions stay valid when only catalog metadata dates change.
+IDENTITY_FIELDS = ("canonical_id",)
 EFFORT_SUFFIX = re.compile(
     r" \((Non-reasoning|None|Minimal|Low|Medium|High|Xhigh|Max)\)$", re.IGNORECASE
 )
-CREATOR_ALIASES = {"moonshotai": "kimi", "zhipuai": "z-ai", "xai": "spacexai"}
+ACCESS_TIER = {"contributor", "free"}
+CREATOR_ALIASES = {
+    "meituan": "longcat",
+    "moonshotai": "kimi",
+    "xai": "spacexai",
+    "zhipuai": "z-ai",
+}
+AUTO_MATCH_THRESHOLD = 0.72
+AUTO_MATCH_MARGIN = 0.05
+MAX_AUTO_RELEASE_DAYS = 90
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -127,38 +138,195 @@ def supported_effort(model, effort):
     return reasoning.get("supported") and (not modes or effort in modes)
 
 
-def automatic_matches(model, benchmarks):
-    canonical_id = model.get("canonical_id")
-    release_date = model.get("release_date")
+def strip_access_tier(name):
+    words = name.split()
+    while words and words[-1].casefold() in ACCESS_TIER:
+        words.pop()
+    return " ".join(words)
+
+
+def is_parameter_token(token):
+    return any(character.isdigit() for character in token)
+
+
+def is_date_token(token):
+    return token.isdigit() and len(token) >= 4
+
+
+def slug_relation(reference, candidate):
+    """Score whether an AA slug describes the same model as a Go model slug."""
+    if not reference or not candidate:
+        return 0.0
+    if reference == candidate:
+        return 1.0
+    reference_tokens = reference.split("-")
+    candidate_tokens = candidate.split("-")
     if (
-        not canonical_id
-        or not release_date
-        or model.get("last_updated") not in (None, release_date)
+        len(candidate_tokens) > len(reference_tokens)
+        and candidate_tokens[: len(reference_tokens)] == reference_tokens
     ):
-        return
+        extra = candidate_tokens[len(reference_tokens) :]
+        if all(is_parameter_token(token) for token in extra):
+            return 0.9
+        return 0.0
+    if (
+        len(reference_tokens) > len(candidate_tokens)
+        and reference_tokens[: len(candidate_tokens)] == candidate_tokens
+    ):
+        missing = reference_tokens[len(candidate_tokens) :]
+        if all(is_date_token(token) for token in missing):
+            return 0.65
+        if all(is_parameter_token(token) for token in missing):
+            return 0.84
+    return 0.0
+
+
+def model_references(model):
+    canonical_id = model.get("canonical_id") or ""
     owner, separator, canonical_name = canonical_id.partition("/")
-    if not separator:
-        return
-    owner = slugify(owner)
-    expected_creators = {owner, CREATOR_ALIASES.get(owner, owner)}
-    base_slug = slugify(canonical_name)
+    references = {slugify(strip_access_tier(model["name"]))}
+    if separator:
+        owner = slugify(owner)
+        references.add(slugify(canonical_name))
+    else:
+        owner = ""
+    references.discard("")
+    return owner, references
+
+
+def benchmark_groups(benchmarks):
+    groups = {}
     for slug, benchmark in benchmarks.items():
-        if slug != base_slug and not slug.startswith(base_slug + "-"):
+        base_name, effort = split_effort(benchmark["name"])
+        creator = slugify(benchmark["model_creator"]["name"])
+        base_slug = slugify(base_name)
+        release_date = benchmark.get("release_date")
+        group = groups.setdefault(
+            (creator, base_slug, release_date),
+            {
+                "creator": creator,
+                "release_date": release_date,
+                "benchmarks": [],
+                "candidate_slugs": set(),
+            },
+        )
+        group["benchmarks"].append((slug, benchmark))
+        group["candidate_slugs"].add(base_slug)
+        if effort is None:
+            group["candidate_slugs"].add(slug)
+    for group in groups.values():
+        creator_prefixes = {
+            group["creator"],
+            CREATOR_ALIASES.get(group["creator"], group["creator"]),
+        }
+        candidate_slugs = set(group["candidate_slugs"])
+        for candidate in group["candidate_slugs"]:
+            for prefix in creator_prefixes:
+                if prefix and candidate.startswith(prefix + "-"):
+                    candidate_slugs.add(candidate[len(prefix) + 1 :])
+        group["candidate_slugs"] = candidate_slugs
+    return groups
+
+
+def release_similarity(model, release_date):
+    best_score, best_delta = 0.0, None
+    for value in (model.get("release_date"), model.get("last_updated")):
+        if not value:
             continue
-        if (
-            benchmark.get("release_date") != release_date
-            or slugify(benchmark["model_creator"]["name"]) not in expected_creators
+        try:
+            delta = abs(
+                (date.fromisoformat(release_date) - date.fromisoformat(value)).days
+            )
+        except (TypeError, ValueError):
+            continue
+        score = math.exp(-delta / 30)
+        if score > best_score:
+            best_score, best_delta = score, delta
+    return best_score, best_delta
+
+
+def price_similarity(model, group):
+    text = model.get("cost", {}).get("text", {})
+    model_input = text.get("input", {}).get("price")
+    model_output = text.get("output", {}).get("price")
+    best = 0.0
+    for _, benchmark in group["benchmarks"]:
+        pricing = benchmark.get("pricing") or {}
+        analysis_input = pricing.get("price_1m_input_tokens")
+        analysis_output = pricing.get("price_1m_output_tokens")
+        if all(
+            is_finite_number(value) and value > 0
+            for value in (model_input, model_output, analysis_input, analysis_output)
         ):
-            continue
-        name, effort = split_effort(benchmark["name"])
-        if slugify(name) != slugify(model["name"]):
-            continue
-        modes = model.get("capabilities", {}).get("reasoning", {}).get("effort", [])
-        if effort is None and modes:
-            if len(modes) != 1:
-                continue
-            effort = modes[0]
-        if effort is not None and not supported_effort(model, effort):
+            score = (
+                math.exp(-abs(math.log(model_input / analysis_input)))
+                + math.exp(-abs(math.log(model_output / analysis_output)))
+            ) / 2
+        else:
+            score = 0.5
+        best = max(best, score)
+    return best
+
+
+def score_benchmark_group(model, group):
+    owner, references = model_references(model)
+    if not owner or group["creator"] not in {
+        owner,
+        CREATOR_ALIASES.get(owner, owner),
+    }:
+        return None
+    name_score = max(
+        (
+            slug_relation(reference, candidate)
+            for reference in references
+            for candidate in group["candidate_slugs"]
+        ),
+        default=0.0,
+    )
+    if not name_score:
+        return None
+    date_score, date_delta = release_similarity(model, group["release_date"])
+    if date_delta is None or date_delta > MAX_AUTO_RELEASE_DAYS:
+        return None
+    return 0.62 * name_score + 0.23 * date_score + 0.15 * price_similarity(model, group)
+
+
+def resolve_effort(model, published_effort):
+    reasoning = model.get("capabilities", {}).get("reasoning", {})
+    if published_effort is not None:
+        return published_effort if supported_effort(model, published_effort) else None
+    default = reasoning.get("default") or {}
+    if default.get("type") == "effort":
+        effort = default.get("value")
+        if effort and supported_effort(model, effort):
+            return effort
+    modes = reasoning.get("effort") or []
+    if len(modes) == 1 and supported_effort(model, modes[0]):
+        return modes[0]
+    return None
+
+
+def automatic_matches(model, benchmarks):
+    owner, _ = model_references(model)
+    if not owner:
+        return
+    scored = []
+    for key, group in benchmark_groups(benchmarks).items():
+        score = score_benchmark_group(model, group)
+        if score is not None:
+            scored.append((score, key, group))
+    if not scored:
+        return
+    scored.sort(key=lambda item: item[0], reverse=True)
+    best_score, _, best_group = scored[0]
+    if best_score < AUTO_MATCH_THRESHOLD:
+        return
+    if len(scored) > 1 and best_score - scored[1][0] < AUTO_MATCH_MARGIN:
+        return
+    for slug, benchmark in sorted(best_group["benchmarks"]):
+        _, published_effort = split_effort(benchmark["name"])
+        effort = resolve_effort(model, published_effort)
+        if published_effort is not None and effort is None:
             continue
         yield slug, effort
 
