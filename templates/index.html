@@ -28,9 +28,21 @@
           <h2 id="chart-heading">Intelligence vs. monthly tasks</h2>
           <p id="coverage" class="secondary" aria-live="polite"></p>
         </div>
-        <fieldset id="plan" class="plan-picker">
-          <legend class="sr-only">Subscription plan</legend>
-        </fieldset>
+        <div class="heading-controls">
+          <fieldset id="plan" class="plan-picker">
+            <legend class="sr-only">Subscription plan</legend>
+          </fieldset>
+          <fieldset id="policy" class="policy-picker" aria-label="Data policy filters">
+            <label title="Hide models whose provider may use request data for training.">
+              <input type="checkbox" id="exclude-training">
+              <span>No training</span>
+            </label>
+            <label title="Show only models with zero data retention.">
+              <input type="checkbox" id="require-zdr">
+              <span>ZDR only</span>
+            </label>
+          </fieldset>
+        </div>
       </div>
 
       <figure class="plot-panel">
@@ -70,6 +82,8 @@
               <th scope="col"><button type="button" data-sort="cost">Cost / task</button></th>
               <th scope="col"><button type="button" data-sort="allowance">Allowance / mo.</button></th>
               <th scope="col" aria-sort="descending"><button type="button" data-sort="tasks">Tasks / mo.</button></th>
+              <th scope="col" class="policy" title="Whether the provider may use request data for training">Training</th>
+              <th scope="col" class="policy" title="Zero data retention">ZDR</th>
               <th scope="col">Status</th>
             </tr>
           </thead>
@@ -93,6 +107,10 @@
         <div>
           <h3>Benchmark coverage</h3>
           <p>The highest-scoring unmetered model appears at the far right. Its allowance outranks any finite cap for the frontier calculation. The catalog also lists unmatched models and decision and embedding endpoints.</p>
+        </div>
+        <div>
+          <h3>Data policy filters</h3>
+          <p>“No training” hides models whose provider may use request data for training. “ZDR only” shows only models with zero data retention. The chart, table, and Pareto frontier are recalculated from the remaining models.</p>
         </div>
       </div>
       <p class="secondary">The estimates describe benchmark workload, not completed coding jobs. Go token rates, context tiers, caching, and shorter usage windows can affect actual volume.</p>

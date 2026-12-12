@@ -35,6 +35,9 @@ def validate_snapshot(snapshot):
             raise ValueError(f"Duplicate model ID: {model_id}")
         if model["type"] not in KINDS:
             raise ValueError(f"Unknown model type for {model_id}: {model['type']}")
+        for field in ("training", "zdr"):
+            if type(model.get(field)) is not bool:
+                raise ValueError(f"Expected a {field} boolean for {model_id}")
         allowances = model["allowances"]
         if allowances is None:
             if model["type"] != "chat":
@@ -116,6 +119,9 @@ def analyze(snapshot, plan):
                     else f"model:{model['id']}",
                     "model_id": model["id"],
                     "model_name": model["name"],
+                    "type": model["type"],
+                    "training": model["training"],
+                    "zdr": model["zdr"],
                     "allowance": allowance,
                     "tasks": tasks,
                     "status": status,

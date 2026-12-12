@@ -390,11 +390,17 @@ def build_snapshot(catalog, version, benchmarks, reviewed, as_of):
     for model in sorted(catalog, key=lambda item: item["id"]):
         go = model["go"]
         usage = go["monthly_usage"]
+        training = go.get("training")
+        zdr = go.get("zdr")
+        if type(training) is not bool or type(zdr) is not bool:
+            raise ValueError(f"Expected training and zdr booleans for {model['id']}")
         unmetered = usage is None
         entry = {
             "id": model["id"],
             "name": model["name"],
             "type": model["type"],
+            "training": training,
+            "zdr": zdr,
             "allowances": None if unmetered else {plan: usage[plan] for plan in PLANS},
         }
         if unmetered and go.get("limited_regions"):

@@ -1,6 +1,11 @@
 import unittest
 
-from update_snapshot import automatic_matches, match_benchmarks, slug_relation
+from update_snapshot import (
+    automatic_matches,
+    build_snapshot,
+    match_benchmarks,
+    slug_relation,
+)
 
 
 def make_model(
@@ -161,6 +166,36 @@ class AutomaticMatchTests(unittest.TestCase):
         }
 
         self.assertEqual(list(automatic_matches(model, benchmarks)), [])
+
+
+class SnapshotPolicyTests(unittest.TestCase):
+    def test_snapshot_includes_training_and_zdr(self):
+        model = make_model(
+            "foo-1",
+            "Foo 1",
+            "acme/foo-1",
+            "2026-01-01",
+            ["max"],
+        )
+        model["go"] = {
+            "monthly_usage": {"go": 10, "go-plus": 20, "go-teams": 30},
+            "training": True,
+            "zdr": False,
+        }
+        benchmarks = {
+            "foo-1": make_benchmark(
+                "foo-1",
+                "Foo 1 (Max)",
+                "Acme",
+                "2026-01-01",
+                score=50,
+            )
+        }
+
+        snapshot = build_snapshot([model], "5.0", benchmarks, {}, "2026-01-01")
+
+        self.assertIs(snapshot["models"][0]["training"], True)
+        self.assertIs(snapshot["models"][0]["zdr"], False)
 
 
 class ReviewedMatchTests(unittest.TestCase):

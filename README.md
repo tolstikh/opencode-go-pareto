@@ -1,6 +1,6 @@
 # OpenCode Go Pareto
 
-A static dashboard for comparing model intelligence with the number of Artificial Analysis benchmark tasks an OpenCode Go allowance can cover. The chart and catalog support Go, Go Plus, and Go Teams.
+A static dashboard for comparing model intelligence with the number of Artificial Analysis benchmark tasks an OpenCode Go allowance can cover. The chart and catalog support Go, Go Plus, and Go Teams, plus filters for training-data use and zero data retention. Filtering models recalculates the Pareto frontier from the remaining models.
 
 ## Build locally
 
@@ -33,7 +33,7 @@ uv run --locked generate.py
 
 The updater uses the [OpenCode Go catalog API](https://opencode.ai/docs/console/api/models) and the [Artificial Analysis v2 language model API](https://artificialanalysis.ai/data-api/docs/reference), including cost per Intelligence Index task from the free endpoint. It replaces `data/snapshot.json` only after downloading and validating both catalogs. Use `--dry-run` to check the result without writing. Use `--output PATH` to save a separate snapshot.
 
-The API reports the Index major and minor version and may round scores and costs more than the original website snapshot. Refreshed frontiers can shift with that precision. Builds read only the local snapshot. GitHub Pages builds can run without API keys.
+The API reports the Index major and minor version and may round scores and costs more than the original website snapshot. Refreshed frontiers can shift with that precision. Snapshot model entries keep the catalog’s `training` and `zdr` booleans so the dashboard can filter on them. Builds read only the local snapshot. GitHub Pages builds can run without API keys.
 
 The updater matches models using provider aliases, canonical and display names, release proximity, and published pricing. It removes access-tier words such as "Free" and "Contributor" from model names, tolerates small availability-date differences, and chooses the closest Artificial Analysis release group. Ambiguous candidates are skipped rather than guessed; review the unmatched models it prints.
 

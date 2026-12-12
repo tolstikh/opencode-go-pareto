@@ -11,6 +11,8 @@ const table = document.querySelector("#catalog table");
 const body = document.querySelector("#model-rows");
 const search = document.querySelector("#search");
 const filter = document.querySelector("#filter");
+const excludeTraining = document.querySelector("#exclude-training");
+const requireZdr = document.querySelector("#require-zdr");
 const rowCount = document.querySelector("#row-count");
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const index = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -27,6 +29,7 @@ let plan = "go";
 let selectedKey = null;
 let sortBy = "tasks";
 let sortDirection = -1;
+let activeRows = [];
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -46,8 +49,73 @@ function isFrontier(row) {
   return row.status === "frontier" || row.status === "unmetered-frontier";
 }
 
+function policyCell(field, value) {
+  const good = field === "zdr" ? value === true : value === false;
+  let className = "policy";
+  let label = "—";
+  let title;
+  if (value === true || value === false) {
+    label = value ? "Yes" : "No";
+    className += good ? " policy-good" : " policy-warn";
+    title = field === "zdr"
+      ? (value ? "Zero data retention reported." : "Request data may be retained.")
+      : (value ? "Provider may use request data for training." : "Provider does not use request data for training.");
+  } else {
+    className += " unknown";
+    title = field === "zdr" ? "Zero-retention policy unknown." : "Training policy unknown.";
+  }
+  const cell = element("td", label, className);
+  cell.title = title;
+  return cell;
+}
+
 function isPlotted(row) {
   return row.tasks !== null || row.status === "unmetered-frontier";
+}
+
+function policyActive() {
+  return excludeTraining.checked || requireZdr.checked;
+}
+
+function passesPolicy(row) {
+  if (excludeTraining.checked && row.training !== false) return false;
+  if (requireZdr.checked && row.zdr !== true) return false;
+  return true;
+}
+
+function baseStatus(row) {
+  if (row.allowance === null) return "unmetered";
+  if (row.type !== "chat") return row.type;
+  return row.tasks !== null ? "ranked" : "unmatched";
+}
+
+function dominates(other, row) {
+  const otherTasks = other.tasks === null ? Infinity : other.tasks;
+  const rowTasks = row.tasks === null ? Infinity : row.tasks;
+  return other.score >= row.score && otherTasks >= rowTasks &&
+    (other.score > row.score || otherTasks > rowTasks);
+}
+
+function classifyRows(rows) {
+  for (const row of rows) row.status = baseStatus(row);
+  const ranked = rows.filter(row => row.status === "ranked");
+  const unmetered = rows.filter(row => row.status === "unmetered" && Number.isFinite(row.score))
+    .reduce((best, row) => !best || row.score > best.score ? row : best, null);
+  const candidates = ranked.slice();
+  if (unmetered) {
+    unmetered.status = "unmetered-frontier";
+    candidates.push(unmetered);
+  }
+  for (const row of ranked) {
+    if (!candidates.some(other => dominates(other, row))) row.status = "frontier";
+  }
+  return rows;
+}
+
+function updateRows() {
+  activeRows = classifyRows(
+    data.plans[plan].rows.filter(passesPolicy).map(row => ({ ...row }))
+  );
 }
 
 function sourceLink(row) {
@@ -72,7 +140,7 @@ function highlightSelection() {
 
 function selectModel(key) {
   selectedKey = key;
-  const row = data.plans[plan].rows.find(entry => entry.key === key);
+  const row = activeRows.find(entry => entry.key === key);
   selection.replaceChildren();
   if (!row) {
     selection.append(element("span", "Select a configuration in the catalog.", "secondary"));
@@ -146,7 +214,7 @@ function chartPoint(row, cx, cy) {
 }
 
 function renderChart() {
-  const plotted = data.plans[plan].rows.filter(isPlotted);
+  const plotted = activeRows.filter(isPlotted);
   const unmetered = plotted.find(row => row.status === "unmetered-frontier");
   const metered = plotted.filter(row => row.tasks !== null);
   const width = Math.round(plot.getBoundingClientRect().width);
@@ -243,7 +311,7 @@ function renderChart() {
 }
 
 function renderTable() {
-  const rows = data.plans[plan].rows;
+  const rows = activeRows;
   const term = search.value.trim().toLowerCase();
   const visible = rows.filter(row => {
     const matched = modelLabel(row).toLowerCase().includes(term) || row.model_id.toLowerCase().includes(term);
@@ -274,18 +342,21 @@ function renderTable() {
     for (const [value, formatter] of [[row.score, index], [row.cost, cost], [row.allowance, usd], [row.tasks, number]]) {
       tr.append(element("td", value == null ? "—" : formatter.format(value), value == null ? "number unknown" : "number"));
     }
+    tr.append(policyCell("training", row.training));
+    tr.append(policyCell("zdr", row.zdr));
     tr.append(element("td", statusLabels[row.status], "status " + row.status));
     body.append(tr);
   }
 
   if (!visible.length) {
     const empty = element("td", "No models match.");
-    empty.colSpan = 6;
+    empty.colSpan = 8;
     const row = element("tr");
     row.append(empty);
     body.append(row);
   }
-  rowCount.textContent = number.format(visible.length) + " of " + number.format(rows.length) + " entries shown";
+  const scope = policyActive() ? "eligible entries" : "entries";
+  rowCount.textContent = number.format(visible.length) + " of " + number.format(rows.length) + " " + scope + " shown";
   highlightSelection();
 }
 
@@ -297,16 +368,25 @@ function metric(title, row, key, format) {
 }
 
 function renderPlan() {
-  const rows = data.plans[plan].rows;
+  updateRows();
+  const rows = activeRows;
   const plotted = rows.filter(isPlotted);
   const highest = plotted.reduce((best, row) => !best || row.score > best.score ? row : best, null);
   const mostTasks = plotted.filter(row => row.tasks !== null)
     .reduce((best, row) => !best || row.tasks > best.tasks ? row : best, null);
   const frontierCount = plotted.filter(isFrontier).length;
-  document.querySelector("#coverage").textContent =
-    frontierCount + " on the frontier · " + plotted.length + " plotted configurations · " + data.catalog_size + " catalog models";
+  const eligible = new Set(rows.map(row => row.model_id)).size;
+  let coverage = frontierCount + " on the frontier · " + plotted.length + " plotted configurations · ";
+  if (policyActive()) {
+    coverage += number.format(eligible) + " eligible models · " +
+      number.format(data.catalog_size - eligible) + " filtered out";
+  } else {
+    coverage += number.format(data.catalog_size) + " catalog models";
+  }
+  document.querySelector("#coverage").textContent = coverage;
   summary.replaceChildren(metric("Highest intelligence", highest, "score", value => index.format(value)),
     metric("Most estimated tasks/month (metered)", mostTasks, "tasks", value => number.format(value)));
+  if (!rows.some(row => row.key === selectedKey)) selectedKey = null;
   renderChart();
   renderTable();
   selectModel(selectedKey || highest?.key);
@@ -339,5 +419,8 @@ for (const button of table.querySelectorAll("[data-sort]")) {
 }
 search.addEventListener("input", renderTable);
 filter.addEventListener("change", renderTable);
+for (const toggle of [excludeTraining, requireZdr]) {
+  toggle.addEventListener("change", renderPlan);
+}
 new ResizeObserver(renderChart).observe(plot);
 renderPlan();

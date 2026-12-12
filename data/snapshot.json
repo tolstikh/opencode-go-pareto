@@ -6,6 +6,8 @@
       "id": "beam-contributor",
       "name": "Beam Contributor",
       "type": "chat",
+      "training": true,
+      "zdr": false,
       "allowances": null,
       "note": "Availability varies by region."
     },
@@ -13,6 +15,8 @@
       "id": "claude-haiku-5-5",
       "name": "Claude Haiku 5.5",
       "type": "chat",
+      "training": false,
+      "zdr": false,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -23,6 +27,8 @@
       "id": "deepseek-v4-pro",
       "name": "DeepSeek V4 Pro",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -33,6 +39,8 @@
       "id": "deepseek-v4.1-flash",
       "name": "DeepSeek V4.1 Flash 1017",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 100,
         "go-plus": 200,
@@ -43,6 +51,8 @@
       "id": "deepseek-v4.1-flash-fast",
       "name": "DeepSeek V4.1 Flash Fast",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 20,
         "go-plus": 80,
@@ -53,6 +63,8 @@
       "id": "gemini-4-argon",
       "name": "Gemini 4 Argon",
       "type": "chat",
+      "training": false,
+      "zdr": false,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -63,6 +75,8 @@
       "id": "gemini-decision-1",
       "name": "Gemini Decision 1",
       "type": "decision",
+      "training": false,
+      "zdr": false,
       "allowances": {
         "go": 10,
         "go-plus": 40,
@@ -73,6 +87,8 @@
       "id": "gemini-embedding-2",
       "name": "Gemini Embedding 2",
       "type": "embedding",
+      "training": false,
+      "zdr": false,
       "allowances": {
         "go": 10,
         "go-plus": 40,
@@ -83,6 +99,8 @@
       "id": "glm-5.3",
       "name": "GLM-5.3",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 200,
         "go-plus": 400,
@@ -93,6 +111,8 @@
       "id": "glm-5.3-flash",
       "name": "GLM-5.3-Flash",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 60,
         "go-plus": 180,
@@ -103,6 +123,8 @@
       "id": "glm-5.4",
       "name": "GLM-5.4",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -113,6 +135,8 @@
       "id": "gpt-5.6-luna",
       "name": "GPT-5.6 Luna",
       "type": "chat",
+      "training": false,
+      "zdr": false,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -123,6 +147,8 @@
       "id": "gpt-6-luna",
       "name": "GPT-6 Luna",
       "type": "chat",
+      "training": false,
+      "zdr": false,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -133,6 +159,8 @@
       "id": "gpt-6-luna-decision",
       "name": "GPT-6 Luna Decision",
       "type": "decision",
+      "training": false,
+      "zdr": false,
       "allowances": {
         "go": 10,
         "go-plus": 40,
@@ -143,6 +171,8 @@
       "id": "grok-4.7",
       "name": "Grok 4.7",
       "type": "chat",
+      "training": false,
+      "zdr": false,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -153,6 +183,8 @@
       "id": "hy4",
       "name": "Hy4",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 60,
         "go-plus": 240,
@@ -163,6 +195,8 @@
       "id": "hy4-flash",
       "name": "Hy4 flash",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 100,
         "go-plus": 200,
@@ -173,12 +207,16 @@
       "id": "iceman-contributor-free",
       "name": "Iceman Contributor Free",
       "type": "chat",
+      "training": true,
+      "zdr": false,
       "allowances": null
     },
     {
       "id": "jev-1.14",
       "name": "Jev 1.14",
       "type": "decision",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 10,
         "go-plus": 40,
@@ -189,6 +227,8 @@
       "id": "kimi-k3",
       "name": "Kimi K3",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -199,6 +239,8 @@
       "id": "kimi-k3.1-pro",
       "name": "Kimi K3.1 Pro",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 60,
         "go-plus": 120,
@@ -209,6 +251,8 @@
       "id": "longcat-2.5",
       "name": "LongCat-2.5",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 60,
         "go-plus": 240,
@@ -219,6 +263,8 @@
       "id": "mimo-v2.6-flash",
       "name": "MiMo-V2.6-Flash",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 60,
         "go-plus": 120,
@@ -229,6 +275,8 @@
       "id": "mimo-v2.6-pro",
       "name": "MiMo-V2.6-Pro",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -239,6 +287,8 @@
       "id": "minimax-m3",
       "name": "MiniMax-M3",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 60,
         "go-plus": 180,
@@ -249,6 +299,8 @@
       "id": "minimax-m3.1-flash",
       "name": "MiniMax M3.1 Flash",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 20,
         "go-plus": 80,
@@ -259,6 +311,8 @@
       "id": "minimax-m4",
       "name": "MiniMax M4",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -269,6 +323,8 @@
       "id": "muse-ember-1.1-free",
       "name": "Muse Ember 1.1 Free",
       "type": "chat",
+      "training": false,
+      "zdr": false,
       "allowances": null,
       "note": "Availability varies by region."
     },
@@ -276,6 +332,8 @@
       "id": "muse-spark-1.2-contributor",
       "name": "Muse Spark 1.2 Contributor",
       "type": "chat",
+      "training": true,
+      "zdr": false,
       "allowances": {
         "go": 60,
         "go-plus": 120,
@@ -286,6 +344,8 @@
       "id": "muse-spark-1.3-contributor",
       "name": "Muse Spark 1.3 Contributor",
       "type": "chat",
+      "training": true,
+      "zdr": false,
       "allowances": {
         "go": 60,
         "go-plus": 120,
@@ -296,6 +356,8 @@
       "id": "qwen3-embedding-8b",
       "name": "Qwen3 Embedding 8B",
       "type": "embedding",
+      "training": false,
+      "zdr": false,
       "allowances": {
         "go": 10,
         "go-plus": 40,
@@ -306,6 +368,8 @@
       "id": "qwen3.7-plus",
       "name": "Qwen3.7 Plus",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 60,
         "go-plus": 180,
@@ -316,6 +380,8 @@
       "id": "qwen3.8-flash",
       "name": "Qwen3.8 Flash",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 30,
         "go-plus": 90,
@@ -326,6 +392,8 @@
       "id": "qwen3.8-max",
       "name": "Qwen3.8 Max",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -336,6 +404,8 @@
       "id": "qwen4-max",
       "name": "Qwen4 Max",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 15,
         "go-plus": 60,
@@ -346,6 +416,8 @@
       "id": "step-5",
       "name": "Step 5",
       "type": "chat",
+      "training": false,
+      "zdr": true,
       "allowances": {
         "go": 60,
         "go-plus": 180,
@@ -356,6 +428,8 @@
       "id": "subq-savant-1.4-free",
       "name": "SubQ Savant 1.4 Free",
       "type": "chat",
+      "training": false,
+      "zdr": false,
       "allowances": null,
       "note": "Availability varies by region."
     },
@@ -363,6 +437,8 @@
       "id": "text-embedding-3-small",
       "name": "text-embedding-3-small",
       "type": "embedding",
+      "training": false,
+      "zdr": false,
       "allowances": {
         "go": 10,
         "go-plus": 40,
