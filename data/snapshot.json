@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-05",
+  "as_of": "2026-12-12",
   "index_version": "5.0",
   "models": [
     {
@@ -37,6 +37,16 @@
         "go": 100,
         "go-plus": 200,
         "go-teams": 105
+      }
+    },
+    {
+      "id": "deepseek-v4.1-flash-fast",
+      "name": "DeepSeek V4.1 Flash Fast",
+      "type": "chat",
+      "allowances": {
+        "go": 20,
+        "go-plus": 80,
+        "go-teams": 25
       }
     },
     {
@@ -140,16 +150,6 @@
       }
     },
     {
-      "id": "hy3",
-      "name": "Hy3",
-      "type": "chat",
-      "allowances": {
-        "go": 60,
-        "go-plus": 240,
-        "go-teams": 65
-      }
-    },
-    {
       "id": "hy4",
       "name": "Hy4",
       "type": "chat",
@@ -167,16 +167,6 @@
         "go": 100,
         "go-plus": 200,
         "go-teams": 105
-      }
-    },
-    {
-      "id": "hy4-preview",
-      "name": "Hy4 preview",
-      "type": "chat",
-      "allowances": {
-        "go": 30,
-        "go-plus": 120,
-        "go-teams": 35
       }
     },
     {
@@ -276,6 +266,13 @@
       }
     },
     {
+      "id": "muse-ember-1.1-free",
+      "name": "Muse Ember 1.1 Free",
+      "type": "chat",
+      "allowances": null,
+      "note": "Availability varies by region."
+    },
+    {
       "id": "muse-spark-1.2-contributor",
       "name": "Muse Spark 1.2 Contributor",
       "type": "chat",
@@ -350,10 +347,17 @@
       "name": "Step 5",
       "type": "chat",
       "allowances": {
-        "go": 15,
-        "go-plus": 60,
-        "go-teams": 20
+        "go": 60,
+        "go-plus": 180,
+        "go-teams": 65
       }
+    },
+    {
+      "id": "subq-savant-1.4-free",
+      "name": "SubQ Savant 1.4 Free",
+      "type": "chat",
+      "allowances": null,
+      "note": "Availability varies by region."
     },
     {
       "id": "text-embedding-3-small",
@@ -382,7 +386,7 @@
       "slug": "claude-haiku-5-5",
       "effort": "max",
       "score": 37,
-      "cost": 0.41,
+      "cost": 1.87,
       "color": "#cc785c"
     },
     {
@@ -391,7 +395,7 @@
       "slug": "claude-haiku-5-5-high",
       "effort": "high",
       "score": 30,
-      "cost": 0.16,
+      "cost": 0.66,
       "color": "#cc785c"
     },
     {
@@ -400,7 +404,7 @@
       "slug": "claude-haiku-5-5-low",
       "effort": "low",
       "score": 19,
-      "cost": 0.0438,
+      "cost": 0.12,
       "color": "#cc785c"
     },
     {
@@ -409,7 +413,7 @@
       "slug": "claude-haiku-5-5-medium",
       "effort": "medium",
       "score": 25,
-      "cost": 0.0918,
+      "cost": 0.34,
       "color": "#cc785c"
     },
     {
@@ -418,7 +422,7 @@
       "slug": "claude-haiku-5-5-xhigh",
       "effort": "xhigh",
       "score": 35,
-      "cost": 0.25,
+      "cost": 1.09,
       "color": "#cc785c"
     },
     {
@@ -499,7 +503,7 @@
       "slug": "gpt-5-6-luna",
       "effort": "max",
       "score": 24,
-      "cost": 0.33,
+      "cost": 0.34,
       "color": "#1f1f1f"
     },
     {
@@ -508,7 +512,7 @@
       "slug": "gpt-6-luna",
       "effort": "max",
       "score": 28,
-      "cost": 0.15,
+      "cost": 0.2,
       "color": "#1f1f1f"
     },
     {
@@ -517,7 +521,7 @@
       "slug": "gpt-6-luna-high",
       "effort": "high",
       "score": 21,
-      "cost": 0.0729,
+      "cost": 0.0845,
       "color": "#1f1f1f"
     },
     {
@@ -526,7 +530,7 @@
       "slug": "gpt-6-luna-low",
       "effort": "low",
       "score": 10,
-      "cost": 0.0051,
+      "cost": 0.0056,
       "color": "#1f1f1f"
     },
     {
@@ -535,7 +539,7 @@
       "slug": "gpt-6-luna-medium",
       "effort": "medium",
       "score": 18,
-      "cost": 0.0422,
+      "cost": 0.0459,
       "color": "#1f1f1f"
     },
     {
@@ -544,7 +548,7 @@
       "slug": "gpt-6-luna-non-reasoning",
       "effort": "none",
       "score": 9,
-      "cost": 0.0714,
+      "cost": 0.0985,
       "color": "#1f1f1f"
     },
     {
@@ -553,7 +557,7 @@
       "slug": "gpt-6-luna-xhigh",
       "effort": "xhigh",
       "score": 23,
-      "cost": 0.1,
+      "cost": 0.14,
       "color": "#1f1f1f"
     },
     {
@@ -562,7 +566,7 @@
       "slug": "grok-4-7",
       "effort": "xhigh",
       "score": 35,
-      "cost": 7.77,
+      "cost": 12.43,
       "color": "#736cd3"
     },
     {
@@ -571,7 +575,7 @@
       "slug": "grok-4-7-high",
       "effort": "high",
       "score": 35,
-      "cost": 6.18,
+      "cost": 9.39,
       "color": "#736cd3"
     },
     {
@@ -580,7 +584,7 @@
       "slug": "grok-4-7-low",
       "effort": "low",
       "score": 31,
-      "cost": 2.92,
+      "cost": 3.72,
       "color": "#736cd3"
     },
     {
@@ -648,11 +652,47 @@
     },
     {
       "model_id": "minimax-m4",
-      "name": "MiniMax-M4",
+      "name": "MiniMax-M4 (Max)",
       "slug": "minimax-m4",
       "effort": "max",
       "score": 47,
       "cost": 1.74,
+      "color": "#EB3568"
+    },
+    {
+      "model_id": "minimax-m4",
+      "name": "MiniMax-M4 (High)",
+      "slug": "minimax-m4-high",
+      "effort": "high",
+      "score": 40,
+      "cost": 1.57,
+      "color": "#EB3568"
+    },
+    {
+      "model_id": "minimax-m4",
+      "name": "MiniMax-M4 (Low)",
+      "slug": "minimax-m4-low",
+      "effort": "low",
+      "score": 40,
+      "cost": 1.32,
+      "color": "#EB3568"
+    },
+    {
+      "model_id": "minimax-m4",
+      "name": "MiniMax-M4 (Medium)",
+      "slug": "minimax-m4-medium",
+      "effort": "medium",
+      "score": 41,
+      "cost": 1.43,
+      "color": "#EB3568"
+    },
+    {
+      "model_id": "minimax-m4",
+      "name": "MiniMax-M4 (Xhigh)",
+      "slug": "minimax-m4-xhigh",
+      "effort": "xhigh",
+      "score": 42,
+      "cost": 1.81,
       "color": "#EB3568"
     },
     {
@@ -663,15 +703,6 @@
       "score": 43,
       "cost": 3.27,
       "color": "#ff7018"
-    },
-    {
-      "model_id": "step-5",
-      "name": "Step 5",
-      "slug": "step-5",
-      "effort": null,
-      "score": 40,
-      "cost": 1.48,
-      "color": "#00F5E7"
     }
   ]
 }
