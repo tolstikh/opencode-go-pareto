@@ -1,9 +1,19 @@
+import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 from update_snapshot import (
     automatic_matches,
     build_snapshot,
+    latest_cache,
+    load_cache,
+    load_reviewed,
     match_benchmarks,
+    refresh,
+    report_issues,
     slug_relation,
 )
 
@@ -84,6 +94,11 @@ class SlugRelationTests(unittest.TestCase):
             slug_relation("deepseek-v4-1-flash-1017", "deepseek-v4-1-flash"),
             0.65,
         )
+
+    def test_full_and_packed_dates_are_compatible(self):
+        self.assertEqual(slug_relation("foo-1", "foo-1-20260803"), 0.9)
+        self.assertEqual(slug_relation("foo-1", "foo-1-2026-08-03"), 0.9)
+        self.assertEqual(slug_relation("foo-1-20260803", "foo-1"), 0.65)
 
 
 class AutomaticMatchTests(unittest.TestCase):
@@ -220,6 +235,45 @@ class AutomaticMatchTests(unittest.TestCase):
 
         self.assertEqual(list(automatic_matches(model, benchmarks)), [])
 
+    def test_exact_identity_survives_stale_release_date(self):
+        model = make_model("foo-1", "Foo 1", "acme/foo-1", "2026-12-01", ["high"])
+        benchmarks = {
+            "foo-1": make_benchmark(
+                "foo-1", "Foo 1 (High)", "Acme", "2026-01-01", score=50
+            ),
+        }
+
+        self.assertEqual(
+            list(automatic_matches(model, benchmarks)), [("foo-1", "high")]
+        )
+
+    def test_merges_release_editions_of_one_family(self):
+        model = make_model("foo-1", "Foo 1", "acme/foo-1", "2026-01-01", ["high"])
+        benchmarks = {
+            "foo-1-0101": make_benchmark(
+                "foo-1-0101", "Foo 1 (High)", "Acme", "2026-01-01", score=50
+            ),
+            "foo-1-0102": make_benchmark(
+                "foo-1-0102", "Foo 1 (High)", "Acme", "2026-01-02", score=49
+            ),
+        }
+
+        self.assertEqual(
+            list(automatic_matches(model, benchmarks)), [("foo-1-0101", "high")]
+        )
+
+    def test_infers_creator_when_canonical_id_is_missing(self):
+        model = make_model("kimi-k3", "Kimi K3", None, "2026-07-16", ["max"])
+        benchmarks = {
+            "kimi-k3": make_benchmark(
+                "kimi-k3", "Kimi K3 (Max)", "Kimi", "2026-07-16", score=50
+            ),
+        }
+
+        self.assertEqual(
+            list(automatic_matches(model, benchmarks)), [("kimi-k3", "max")]
+        )
+
 
 class SnapshotPolicyTests(unittest.TestCase):
     def test_snapshot_includes_training_and_zdr(self):
@@ -252,6 +306,17 @@ class SnapshotPolicyTests(unittest.TestCase):
 
 
 class ReviewedMatchTests(unittest.TestCase):
+    def test_empty_reviewed_override_disables_automatic_matching(self):
+        model = make_model("foo-1", "Foo 1", "acme/foo-1", "2026-01-01", ["high"])
+        benchmarks = {
+            "foo-1": make_benchmark(
+                "foo-1", "Foo 1 (High)", "Acme", "2026-01-01", score=50
+            ),
+        }
+        reviewed = {"canonical_id": "acme/foo-1", "benchmarks": {}}
+
+        self.assertEqual(match_benchmarks(model, benchmarks, reviewed), {})
+
     def test_reviewed_entries_replace_an_automatic_release(self):
         model = make_model("foo-1", "Foo 1", "acme/foo-1", "2026-01-01", ["high"])
         benchmarks = {
@@ -334,6 +399,166 @@ class ReviewedMatchTests(unittest.TestCase):
             match_benchmarks(model, benchmarks, reviewed),
             {"step-5": "high"},
         )
+
+
+class ReviewedFileTests(unittest.TestCase):
+    def test_rejects_override_without_canonical_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "matches.json"
+            path.write_text(
+                json.dumps({"foo-1": {"canonical_id": None, "benchmarks": {}}}),
+                encoding="utf-8",
+            )
+            with self.assertRaises((TypeError, ValueError)):
+                load_reviewed(path)
+
+    def test_normalizes_effort_and_allows_empty_override(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "matches.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "foo-1": {
+                            "canonical_id": "acme/foo-1",
+                            "benchmarks": {
+                                "foo-1": {
+                                    "release_date": "2026-01-01",
+                                    "effort": "Non-reasoning",
+                                }
+                            },
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            loaded = load_reviewed(path)
+            self.assertEqual(loaded["foo-1"]["benchmarks"]["foo-1"]["effort"], "none")
+
+            path.write_text(
+                json.dumps({"foo-1": {"canonical_id": "acme/foo-1", "benchmarks": {}}}),
+                encoding="utf-8",
+            )
+            self.assertEqual(load_reviewed(path)["foo-1"]["benchmarks"], {})
+
+
+class CacheTests(unittest.TestCase):
+    def cache_data(self):
+        model = make_model("foo-1", "Foo 1", "acme/foo-1", "2026-01-01", ["max"])
+        model["go"] = {
+            "monthly_usage": {"go": 10, "go-plus": 20, "go-teams": 30},
+            "training": False,
+            "zdr": True,
+        }
+        benchmark = make_benchmark(
+            "foo-1", "Foo 1 (Max)", "Acme", "2026-01-01", score=50
+        )
+        return {
+            "downloaded_at": "2026-01-01T12:00:00Z",
+            "as_of": "2026-01-01",
+            "opencode": {"data": [model]},
+            "artificial_analysis": {
+                "version": "5.0",
+                "models": {"foo-1": benchmark},
+            },
+        }
+
+    def test_load_cache_returns_blocks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "cache.json"
+            path.write_text(json.dumps(self.cache_data()), encoding="utf-8")
+
+            catalog, version, benchmarks, as_of = load_cache(path)
+
+            self.assertEqual(catalog[0]["id"], "foo-1")
+            self.assertEqual(version, "5.0")
+            self.assertIn("foo-1", benchmarks)
+            self.assertEqual(as_of, "2026-01-01")
+
+    def test_load_cache_derives_as_of_from_downloaded_at(self):
+        data = self.cache_data()
+        del data["as_of"]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "cache.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+
+            self.assertEqual(load_cache(path)[3], "2026-01-01")
+
+    def test_latest_cache_chooses_newest_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            first = Path(directory) / "first.json"
+            second = Path(directory) / "second.json"
+            first.write_text("{}", encoding="utf-8")
+            second.write_text("{}", encoding="utf-8")
+            os.utime(first, (1, 1))
+            os.utime(second, (2, 2))
+
+            self.assertEqual(latest_cache(Path(directory)), second)
+
+    def test_refresh_builds_from_cache_without_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache_path = root / "cache.json"
+            cache_path.write_text(json.dumps(self.cache_data()), encoding="utf-8")
+            matches_path = root / "matches.json"
+            matches_path.write_text("{}", encoding="utf-8")
+            output_path = root / "snapshot.json"
+            args = SimpleNamespace(
+                input=cache_path,
+                output=output_path,
+                matches=matches_path,
+                dry_run=True,
+            )
+
+            snapshot, version, _, catalog_size, used_cache = refresh(args)
+
+            self.assertEqual(snapshot["as_of"], "2026-01-01")
+            self.assertEqual(version, "5.0")
+            self.assertEqual(catalog_size, 1)
+            self.assertEqual(used_cache, cache_path)
+            self.assertEqual(len(snapshot["benchmarks"]), 1)
+            self.assertFalse(output_path.exists())
+
+
+class SnapshotReportTests(unittest.TestCase):
+    def test_reports_matched_but_unusable_benchmarks(self):
+        foo = make_model("foo-1", "Foo 1", "acme/foo-1", "2026-01-01", ["max"])
+        bar = make_model("bar-1", "Bar 1", "acme/bar-1", "2026-01-01", ["max"])
+        for model in (foo, bar):
+            model["go"] = {
+                "monthly_usage": {"go": 10, "go-plus": 20, "go-teams": 30},
+                "training": False,
+                "zdr": True,
+            }
+        benchmarks = {
+            "foo-1": make_benchmark(
+                "foo-1", "Foo 1 (Max)", "Acme", "2026-01-01", score=50
+            ),
+            "bar-1": make_benchmark(
+                "bar-1", "Bar 1 (Max)", "Acme", "2026-01-01", score=None
+            ),
+        }
+        report = {}
+
+        snapshot = build_snapshot(
+            [foo, bar], "5.0", benchmarks, {}, "2026-01-01", report=report
+        )
+
+        self.assertEqual(
+            [benchmark["slug"] for benchmark in snapshot["benchmarks"]],
+            ["foo-1"],
+        )
+        self.assertEqual(report["outcomes"]["bar-1"].matches, {"bar-1": "max"})
+        self.assertEqual(
+            report["outcomes"]["bar-1"].unusable,
+            [("bar-1", "no Intelligence Index score")],
+        )
+        categories, warnings, skipped = report_issues(snapshot, report)
+        self.assertEqual(
+            categories["Matched but no usable benchmark data"],
+            ["bar-1 (bar-1: no Intelligence Index score)"],
+        )
+        self.assertEqual(warnings, [])
+        self.assertEqual(skipped, ["bar-1/bar-1: no Intelligence Index score"])
 
 
 if __name__ == "__main__":
